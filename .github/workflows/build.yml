@@ -55,23 +55,17 @@ jobs:
           p.write_text("\n".join(lines) + "\n")
           EOF
 
-      - name: Pre-install Android SDK build-tools and aidl
+      - name: Install Android cmdline-tools and SDK packages
         env:
           ANDROID_HOME: "/home/runner/.buildozer/android/platform/android-sdk"
         run: |
-          mkdir -p "$ANDROID_HOME"
-          buildozer android update || true
-          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1 || true)
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-33" "build-tools;33.0.2" || true
-          fi
-          BT_DIR="$ANDROID_HOME/build-tools/33.0.2"
-          if [ -d "$BT_DIR" ] && [ ! -e "$BT_DIR/aidl" ]; then
-            AIDL_BIN=$(find "$ANDROID_HOME" -name aidl -type f | head -n 1 || true)
-            if [ -n "$AIDL_BIN" ]; then
-              ln -sf "$AIDL_BIN" "$BT_DIR/aidl"
-            fi
-          fi
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+          unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" "platforms;android-33" "build-tools;33.0.2"
 
       - name: Build Android APK
         env:
