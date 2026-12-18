@@ -28,13 +28,43 @@ jobs:
       - name: Install Buildozer and Cython
         run: |
           python -m pip install --upgrade pip
-          pip install --upgrade buildozer cython==0.29.36 virtualenv setuptools
+          pip install --break-system-packages --upgrade buildozer cython==0.29.36 virtualenv setuptools
+
+      - name: Pin Buildozer SDK and build-tools
+        run: |
+          python - <<'EOF'
+          from pathlib import Path
+          p = Path("buildozer.spec")
+          text = p.read_text()
+          replacements = {
+              "android.api": "android.api = 33",
+              "android.minapi": "android.minapi = 24",
+              "android.ndk": "android.ndk = 25b",
+              "android.sdk": "android.sdk = 33",
+              "android.build_tools_version": "android.build_tools_version = 33.0.2",
+          }
+          lines = text.splitlines()
+          seen = set()
+          out = []
+          for line in lines:
+              key = line.split("=", 1)[0].strip()
+              if key in replacements:
+                  out.append(replacements[key])
+                  seen.add(key)
+              else:
+                  out.append(line)
+          for key, val in replacements.items():
+              if key not in seen:
+                  out.append(val)
+          p.write_text("\n".join(out) + "\n")
+          EOF
 
       - name: Build Android APK
         env:
           BUILDOZER_WARN_ON_ROOT: "0"
+          ANDROID_SDK_ROOT: "/home/runner/.buildozer/android/platform/android-sdk"
         run: |
-          yes | buildozer android debug
+          buildozer android debug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
