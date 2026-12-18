@@ -21,7 +21,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk autoconf automake libtool m4 gettext pkg-config \
+            git zip unzip openjdk-17-jdk autoconf autoconf-archive automake \
+            libtool libltdl-dev m4 gettext pkg-config \
             zlib1g-dev libncurses-dev cmake libffi-dev libssl-dev \
             lld clang
 
@@ -30,7 +31,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install --break-system-packages --upgrade buildozer==1.5.0 cython==0.29.36 virtualenv setuptools
 
-      - name: Fix buildozer.spec SDK settings
+      - name: Fix buildozer.spec SDK and minapi settings
         run: |
           python - <<'EOF'
           from pathlib import Path
@@ -53,6 +54,14 @@ jobs:
               "android.accept_sdk_license = True",
           ])
           p.write_text("\n".join(lines) + "\n")
+          rm_targets = [
+              Path(".buildozer/android/platform/build-arm64-v8a_armeabi-v7a"),
+              Path.home() / ".buildozer/android/platform/build-arm64-v8a_armeabi-v7a",
+          ]
+          import shutil
+          for t in rm_targets:
+              if t.exists():
+                  shutil.rmtree(t, ignore_errors=True)
           EOF
 
       - name: Install Android SDK + symlink sdkmanager
