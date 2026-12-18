@@ -21,7 +21,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk autoconf libtool pkg-config \
+            git zip unzip openjdk-17-jdk autoconf automake libtool m4 gettext pkg-config \
             zlib1g-dev libncurses-dev cmake libffi-dev libssl-dev \
             lld clang
 
