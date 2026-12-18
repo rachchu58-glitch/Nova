@@ -28,36 +28,50 @@ jobs:
       - name: Install Buildozer and Cython
         run: |
           python -m pip install --upgrade pip
-          pip install --break-system-packages --upgrade buildozer cython==0.29.36 virtualenv setuptools
+          pip install --break-system-packages --upgrade buildozer==1.5.0 cython==0.29.36 virtualenv setuptools
 
-      - name: Pin Buildozer SDK and build-tools
+      - name: Fix buildozer.spec SDK settings
         run: |
           python - <<'EOF'
           from pathlib import Path
           p = Path("buildozer.spec")
-          text = p.read_text()
-          replacements = {
-              "android.api": "android.api = 33",
-              "android.minapi": "android.minapi = 24",
-              "android.ndk": "android.ndk = 25b",
-              "android.sdk": "android.sdk = 33",
-              "android.build_tools_version": "android.build_tools_version = 33.0.2",
-          }
-          lines = text.splitlines()
-          seen = set()
-          out = []
-          for line in lines:
-              key = line.split("=", 1)[0].strip()
-              if key in replacements:
-                  out.append(replacements[key])
-                  seen.add(key)
-              else:
-                  out.append(line)
-          for key, val in replacements.items():
-              if key not in seen:
-                  out.append(val)
-          p.write_text("\n".join(out) + "\n")
+          lines = [
+              line for line in p.read_text().splitlines()
+              if not line.strip().startswith((
+                  "android.api",
+                  "android.minapi",
+                  "android.ndk",
+                  "android.sdk",
+                  "android.build_tools_version",
+                  "android.accept_sdk_license",
+              ))
+          ]
+          lines.extend([
+              "android.api = 33",
+              "android.minapi = 24",
+              "android.ndk = 25b",
+              "android.accept_sdk_license = True",
+          ])
+          p.write_text("\n".join(lines) + "\n")
           EOF
+
+      - name: Pre-install Android SDK build-tools and aidl
+        env:
+          ANDROID_HOME: "/home/runner/.buildozer/android/platform/android-sdk"
+        run: |
+          mkdir -p "$ANDROID_HOME"
+          buildozer android update || true
+          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1 || true)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-33" "build-tools;33.0.2" || true
+          fi
+          BT_DIR="$ANDROID_HOME/build-tools/33.0.2"
+          if [ -d "$BT_DIR" ] && [ ! -e "$BT_DIR/aidl" ]; then
+            AIDL_BIN=$(find "$ANDROID_HOME" -name aidl -type f | head -n 1 || true)
+            if [ -n "$AIDL_BIN" ]; then
+              ln -sf "$AIDL_BIN" "$BT_DIR/aidl"
+            fi
+          fi
 
       - name: Build Android APK
         env:
